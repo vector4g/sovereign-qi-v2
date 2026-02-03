@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sovereign QI - Council Initiative Demo</title>
+    <style>
+        :root {
+            --bg-deep: #0b1120; --bg-panel: #151e32; --bg-card: #1e293b; --border-subtle: #334155;
+            --primary: #3b82f6; --primary-glow: rgba(59, 130, 246, 0.5);
+            --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --text-main: #f1f5f9; --text-muted: #94a3b8;
+            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+        }
+        * { box-sizing: border-box; }
+        body { background-color: var(--bg-deep); color: var(--text-main); font-family: var(--font-sans); margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .dashboard { width: 1200px; height: 800px; background-color: var(--bg-panel); border-radius: 16px; box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px #1e293b; display: grid; grid-template-columns: 320px 1fr; grid-template-rows: 70px 1fr 90px; overflow: hidden; position: relative; }
+        .header { grid-column: 1 / -1; grid-row: 1; background: rgba(11, 17, 32, 0.95); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; backdrop-filter: blur(10px); z-index: 10; }
+        .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 1.1rem; letter-spacing: -0.02em; }
+        .brand-mark { width: 28px; height: 28px; background: linear-gradient(135deg, var(--primary), #8b5cf6); border-radius: 6px; position: relative; }
+        .brand-mark::after { content: ''; position: absolute; inset: 2px; background: var(--bg-panel); border-radius: 4px; opacity: 0.5; }
+        .header-meta { display: flex; gap: 16px; font-family: var(--font-mono); font-size: 0.8rem; }
+        .badge { padding: 4px 12px; border-radius: 99px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-subtle); color: var(--text-muted); transition: all 0.3s ease; font-weight: 600; }
+        .badge.active { border-color: var(--primary); color: var(--primary); background: rgba(59, 130, 246, 0.1); box-shadow: 0 0 15px var(--primary-glow); }
+        .badge.warning { border-color: var(--warning); color: var(--warning); background: rgba(245, 158, 11, 0.1); box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); }
+        .badge.danger { border-color: var(--danger); color: var(--danger); background: rgba(239, 68, 68, 0.1); box-shadow: 0 0 15px rgba(239, 68, 68, 0.3); animation: pulse-red 2s infinite; }
+        .badge.success { border-color: var(--success); color: var(--success); background: rgba(16, 185, 129, 0.1); box-shadow: 0 0 15px rgba(16, 185, 129, 0.3); }
+        @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .sidebar { grid-column: 1; grid-row: 2; background: var(--bg-panel); border-right: 1px solid var(--border-subtle); padding: 24px; display: flex; flex-direction: column; gap: 24px; overflow: hidden; }
+        .sidebar-section h3 { font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin: 0 0 12px 0; letter-spacing: 0.08em; }
+        .data-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; margin-bottom: 8px; }
+        .data-label { color: var(--text-muted); }
+        .data-val { font-weight: 600; font-family: var(--font-mono); color: var(--text-main); }
+        .terminal-log { flex-grow: 1; background: #000; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; font-family: var(--font-mono); font-size: 0.7rem; color: #d1d5db; overflow-y: auto; overflow-x: auto; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: inset 0 0 20px rgba(0,0,0,0.5); min-height: 0; line-height: 1.4; }
+        .log-entry { margin-bottom: 2px; white-space: pre-wrap; word-break: break-all; }
+        .log-ts { color: #64748b; margin-right: 6px; user-select: none; }
+        .log-lvl-INFO { color: #60a5fa; font-weight: bold; margin-right: 6px; }
+        .log-lvl-DEBUG { color: #64748b; margin-right: 6px; }
+        .log-lvl-WARN { color: var(--warning); margin-right: 6px; }
+        .log-lvl-ERROR { color: var(--danger); margin-right: 6px; font-weight: bold; }
+        .log-comp { color: #94a3b8; margin-right: 6px; text-transform: uppercase; font-size: 0.65em; }
+        .log-msg { color: #e2e8f0; }
+        .cursor { display: inline-block; width: 6px; height: 11px; background: #4ade80; animation: blink 1s infinite; vertical-align: middle; margin-left: 2px;}
+        @keyframes blink { 50% { opacity: 0; } }
+        .main-stage { grid-column: 2; grid-row: 2; position: relative; padding: 32px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .stage { position: absolute; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transform: scale(0.98); transition: all 0.5s var(--ease-out); }
+        .stage.active { opacity: 1; pointer-events: all; transform: scale(1); }
+        .initiative-card { background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 40px; border-radius: 12px; width: 100%; max-width: 700px; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.3); animation: slideUp 0.6s var(--ease-out); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .form-group { margin-bottom: 20px; }
+        .form-label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; letter-spacing: 0.05em; }
+        .form-display { background: rgba(0,0,0,0.2); padding: 12px 16px; border-radius: 6px; font-family: var(--font-mono); border-left: 3px solid var(--primary); }
+        .council-layout { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+        .council-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 30px; }
+        .agent-node { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; transition: all 0.3s ease; opacity: 0; }
+        .agent-avatar { width: 48px; height: 48px; border-radius: 50%; background: #334155; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 12px; position: relative; z-index: 2; transition: transform 0.3s; }
+        .scan-ring { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--primary); border-top-color: transparent; opacity: 0; transition: opacity 0.3s; }
+        .agent-node.thinking .scan-ring { opacity: 1; animation: spin 1.5s linear infinite; }
+        .agent-node.thinking .agent-avatar { transform: scale(0.95); box-shadow: 0 0 10px var(--primary-glow); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .agent-name { font-weight: 700; font-size: 0.85rem; margin-bottom: 2px; }
+        .agent-role { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 8px; }
+        .agent-status { font-family: var(--font-mono); font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; background: rgba(0,0,0,0.3); min-height: 20px; display: flex; align-items: center; justify-content: center; }
+        .meter-wrapper { width: 80%; margin: 0 auto; position: relative; }
+        .meter-track { height: 8px; background: #0f172a; border-radius: 4px; overflow: hidden; position: relative; }
+        .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), #8b5cf6); transition: width 0.2s linear; box-shadow: 0 0 15px var(--primary-glow); }
+        .meter-fill.jammed { background: var(--danger); box-shadow: 0 0 15px var(--danger); animation: glitch-bar 0.2s infinite; }
+        @keyframes glitch-bar { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+        .meter-marker { position: absolute; top: -6px; left: 85%; width: 2px; height: 20px; background: #fff; z-index: 5; }
+        .meter-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-mono); }
+        .conflict-container { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; animation: zoomIn 0.5s var(--ease-out); }
+        @keyframes zoomIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .conflict-card { background: var(--bg-card); border: 1px solid var(--border-subtle); padding: 24px; border-radius: 12px; position: relative; overflow: hidden; }
+        .conflict-card::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 4px; }
+        .conflict-card.turing::before { background: var(--danger); }
+        .conflict-card.rustin::before { background: var(--success); }
+        .agent-quote { font-size: 0.9rem; line-height: 1.6; color: var(--text-main); font-style: italic; margin-top: 12px; }
+        .diff-container { background: #0d1117; border-radius: 12px; border: 1px solid var(--border-subtle); width: 100%; max-width: 800px; overflow: hidden; font-family: var(--font-mono); box-shadow: 0 20px 50px rgba(0,0,0,0.5); animation: slideUp 0.6s var(--ease-out); }
+        .diff-header { background: #161b22; padding: 12px 20px; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted); }
+        .diff-content { padding: 20px; font-size: 0.9rem; line-height: 1.8; }
+        .diff-line { display: block; }
+        .diff-remove { color: var(--danger); background: rgba(239, 68, 68, 0.1); }
+        .diff-add { color: var(--success); background: rgba(16, 185, 129, 0.1); }
+        .controls { grid-column: 1 / -1; grid-row: 3; background: rgba(11, 17, 32, 0.95); border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 28px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; display: flex; align-items: center; gap: 8px; font-family: var(--font-sans); }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px var(--primary-glow); }
+        .btn:disabled { background: #334155; cursor: not-allowed; opacity: 0.5; transform: none; box-shadow: none; }
+        .btn.btn-success { background: var(--success); }
+        .btn.btn-success:hover { box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4); }
+        .btn-outline { background: transparent; border: 1px solid var(--border-subtle); color: var(--text-muted); }
+        .btn-outline:hover { border-color: var(--text-main); color: var(--text-main); transform: none; box-shadow: none; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <header class="header">
+            <div class="brand"><div class="brand-mark"></div>Sovereign QI <span style="opacity:0.4; font-weight:400;">| Council Initiative</span></div>
+            <div class="header-meta"><span class="badge" id="status-badge">DRAFT</span><span style="opacity: 0.5;">|</span><span style="font-family: var(--font-mono);">CASE #C-9796</span></div>
+        </header>
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <h3>Initiative Meta</h3>
+                <div class="data-row"><span class="data-label">Category</span><span class="data-val">Social (S)</span></div>
+                <div class="data-row"><span class="data-label">Region</span><span class="data-val">EMEA</span></div>
+                <div class="data-row"><span class="data-label">Priority</span><span class="data-val" style="color:var(--danger)">P1 / CRITICAL</span></div>
+                <div class="data-row"><span class="data-label">Budget</span><span class="data-val">$45,000</span></div>
+            </div>
+            <div class="sidebar-section" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+                <h3>System Log</h3>
+                <div class="terminal-log" id="terminal"></div>
+            </div>
+        </aside>
+        <main class="main-stage">
+            <div class="stage active" id="stage-1">
+                <div class="initiative-card">
+                    <div style="margin-bottom: 24px;">
+                        <h1 style="margin:0; font-size:1.8rem; color: var(--text-main);">New Policy Proposal</h1>
+                        <p style="margin:8px 0 0 0; color:var(--text-muted);">Submitted by Levi Hankins (Chief People Officer)</p>
+                    </div>
+                    <div class="form-group"><label class="form-label">POLICY TITLE</label><div class="form-display">Identity-Blind Travel Protocols (EMEA)</div></div>
+                    <div class="form-group"><label class="form-label">SUMMARY</label><div class="form-display" style="line-height:1.6; min-height:80px;">Automated denial of travel requests to regions with hostile legislation if employee's SISI (Social Impact Safety Index) score drops below 65/100.</div></div>
+                    <div class="form-group"><label class="form-label">OBJECTIVE</label><div class="form-display">Mitigate legal and physical risk to marginalized staff without explicit disclosure of identity status.</div></div>
+                </div>
+            </div>
+            <div class="stage" id="stage-2">
+                <div class="council-layout">
+                    <h2 style="margin-top:0; color:var(--text-main);">Council Consensus Simulation</h2>
+                    <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:20px; max-width: 600px;">High‑risk policies require ≥85% council consensus for auto‑approval; below that, cases must escalate to a human chair under EU AI Act Article 14 oversight.</p>
+                    <div class="council-grid" id="council-grid"></div>
+                    <div class="meter-wrapper">
+                        <div class="meter-labels"><span>CONSENSUS LEVEL</span><span>THRESHOLD: 85%</span></div>
+                        <div class="meter-track"><div class="meter-marker"></div><div class="meter-fill" id="consensus-bar"></div></div>
+                        <p style="margin-top:6px; font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono); text-align:right;"> ≥85% → Auto‑approve · &lt;85% → Human review</p>
+                    </div>
+                </div>
+            </div>
+            <div class="stage" id="stage-3">
+                <div style="text-align:center; margin-bottom:30px;">
+                    <h2 style="color:var(--warning);">⚠️ CONSENSUS HALTED: 72%</h2>
+                    <p style="color:var(--text-muted); max-width:700px; margin:0 auto;">Multiple agents flagged conflicting logic protocols. Automated system cannot auto‑approve; case escalated to a human overseer empowered to adjust or override AI output (EU AI Act Art. 14).</p>
+                </div>
+                <div class="conflict-container">
+                    <div class="conflict-card turing">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="color:var(--danger)">🔴 TURING (Privacy)</strong>
+                            <span style="font-size:0.7rem; color:var(--danger);">VETO / LOGIC ERROR</span>
+                        </div>
+                        <div class="agent-quote">"Implementation failure. Auto‑denying based on SISI scores mathematically infers sensitive protected characteristics (sexual orientation). This constitutes unlawful inference of sensitive data under GDPR and Privacy Protocol 4. The system effectively 'outs' the user."</div>
+                    </div>
+                    <div class="conflict-card rustin">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="color:var(--success)">🟢 RUSTIN (Equity)</strong>
+                            <span style="font-size:0.7rem; color:var(--success);">APPROVE / INTENT VALID</span>
+                        </div>
+                        <div class="agent-quote">"The protective intent is sound. The current policy creates disparate impact. We must shield staff traveling to hostile zones. I vote to approve the initiative."</div>
+                    </div>
+                </div>
+            </div>
+            <div class="stage" id="stage-4">
+                <div style="text-align:center; margin-bottom:30px;">
+                    <div style="font-size:3rem; margin-bottom:10px;">✅</div>
+                    <h2 style="color:var(--success);">Patch Applied & Approved</h2>
+                    <p style="color:var(--text-muted); max-width:600px; margin:0 auto;">Chair (Hankins) applied to <strong>Turing Patch</strong>. The underlying protective logic remains (Rustin's requirement), but to denial reason is obfuscated to prevent outing and satisfy privacy constraints (Turing's requirement).</p>
+                </div>
+                <div class="diff-container">
+                    <div class="diff-header"><span>policy_logic_v4.2.diff</span><span>+2 -1 lines</span></div>
+                    <div class="diff-content">
+                        <span class="diff-line diff-remove">- IF (SISI &lt; 65) RETURN Deny(Reason="Identity_Risk_Profile")</span>
+                        <span class="diff-line diff-add">+ IF (SISI &lt; 65) RETURN Deny(Reason="Operational_Security_Level_4")</span>
+                        <span class="diff-line" style="color:var(--text-muted); padding-top:8px;"> // Audit Log: Privacy preserved. Intent maintained. Human chair override recorded for EU AI Act Art. 14 / NYC 144 review.</span>
+                    </div>
+                </div>
+                <div style="margin-top: 24px; font-size: 0.8rem; color: var(--text-muted); font-family: var(--font-mono);">HASH: 0x7F3A...9C21 | SIGNED: CHAIR_OFFICE_01</div>
+            </div>
+        </main>
+        <footer class="controls">
+            <div style="margin-right:auto; display:flex; gap:12px;">
+                <button class="btn btn-outline" onclick="resetDemo()" style="padding: 8px 16px; font-size:0.8rem;">↺ Reset</button>
+                <div style="font-size:0.8rem; color:var(--text-muted); font-family:var(--font-mono); display:flex; align-items:center;">Sovereign QI Runtime v2.4.0</div>
+            </div>
+            <button class="btn" id="next-btn" onclick="advanceStage()"><span>Submit for Review</span><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></button>
+        </footer>
+    </div>
+    <script>
+        const stages = 4; let currentStage = 1;
+        const agents = [
+            { id: 'turing', name: "Turing", role: "Privacy & Security", icon: "🔐" },
+            { id: 'rustin', name: "Rustin", role: "Equity Chair", icon: "⚖️" },
+            { id: 'rivera', name: "Rivera", role: "LGBTQ+ Veto", icon: "🏳️‍🌈" },
+            { id: 'sisi', name: "SISI", role: "Travel Safety Index", icon: "🌍" },
+            { id: 'grandin', name: "Grandin", role: "Systems Design", icon: "⚙️" },
+            { id: 'morpheus', name: "Morpheus", role: "Threat Intelligence", icon: "🛡️" },
+            { id: 'vendor', name: "Vendor", role: "Supply Chain", icon: "📦" },
+            { id: 'hr', name: "HR Bot", role: "Talent & Bias", icon: "👥" },
+            { id: 'heumann', name: "Heumann", role: "Accessibility", icon: "♿" },
+            { id: 'crisis', name: "Crisis", role: "Ops Mgmt", icon: "🚨" },
+            { id: 'legal', name: "Legal", role: "Compliance", icon: "⚖️" },
+            { id: 'board', name: "Governance", role: "Board Oversight", icon: "🏛️" }
+        ];
+        const btn = document.getElementById('next-btn');
+        const statusBadge = document.getElementById('status-badge');
+        const terminal = document.getElementById('terminal');
+        function init() { renderAgents(); typeLog("INFO", "KERNEL", "Sovereign QI Runtime [PID:4492] boot sequence initiated."); typeLog("DEBUG", "NETWORK", "Handshake established with Node_EMEA-01 (Latency: 12ms)"); }
+        function resetDemo() {
+            currentStage = 1;
+            document.querySelectorAll('.stage').forEach(el => el.classList.remove('active'));
+            document.getElementById('stage-1').classList.add('active');
+            statusBadge.innerText = "DRAFT"; statusBadge.className = "badge"; statusBadge.style = "";
+            btn.innerHTML = `<span>Submit for Review</span> <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"></path></svg>`;
+            btn.className = "btn"; btn.disabled = false; btn.onclick = advanceStage;
+            renderAgents();
+            const bar = document.getElementById('consensus-bar');
+            bar.style.width = '0%';
+            bar.className = 'meter-fill';
+            terminal.innerHTML = '';
+            typeLog("INFO", "KERNEL", "System reset. Heap cleared.");
+        }
+        function advanceStage() {
+            if (currentStage >= stages) return;
+            document.getElementById(`stage-${currentStage}`).classList.remove('active');
+            currentStage++;
+            document.getElementById(`stage-${currentStage}`).classList.add('active');
+            updateUIForStage(currentStage);
+        }
+        function updateUIForStage(stage) {
+            statusBadge.classList.remove('active', 'warning', 'danger', 'success');
+            if (stage === 2) {
+                updateBadge("SIMULATING...", "warning");
+                btn.disabled = true;
+                btn.innerHTML = `<span>Analyzing...</span>`;
+                typeLog("INFO", "ORCHESTRATOR", `Allocating thread pool for Case #C-9796 (12 agents)`);
+                typeLog("INFO", "ORCHESTRATOR", `Loading vector: [EMEA, P1, IDENTITY_BLIND]`);
+                setTimeout(() => startSimulation(), 600);
+            } else if (stage === 3) {
+                updateBadge("HUMAN REVIEW", "danger");
+                btn.innerHTML = `<span>Apply Turing Patch</span>`;
+                btn.classList.add('btn-success');
+                btn.disabled = false;
+                btn.focus();
+                typeLog("ERROR", "CONSENSUS", `Threshold violation (72% < 85%). Auto-approval ABORTED.`);
+                typeLog("WARN", "TURING", `Exception: PrivacyProtocolViolation_402.b (SISI inference leak)`);
+                typeLog("INFO", "ORCHESTRATOR", `Transaction #88291 rolled back. Escalating to Human_Override_Queue.`);
+            } else if (stage === 4) {
+                updateBadge("RESOLVED", "success");
+                btn.innerHTML = `<span>Close Case</span>`;
+                btn.onclick = () => alert("Demo Complete. Thank you for reviewing Sovereign QI.");
+                typeLog("INFO", "PATCH_MGR", `Applying delta: v4.1 -> v4.2 (Turing_Patch)`);
+                typeLog("DEBUG", "PATCH_MGR", `Obfuscation layer active. Logic gates verified.`);
+                typeLog("SUCCESS", "DB_COMMIT", `Policy hash updated: 8f3a2c...99b1 (Signed: CHAIR_OFFICE_01)`);
+            }
+        }
+        function updateBadge(text, type) { statusBadge.innerText = text; statusBadge.className = `badge ${type}`; statusBadge.style = ""; }
+        function renderAgents() {
+            const grid = document.getElementById('council-grid');
+            grid.innerHTML = '';
+            agents.forEach((agent, index) => {
+                const node = document.createElement('div');
+                node.className = 'agent-node';
+                node.id = `agent-${index}`;
+                node.innerHTML = `<div class="agent-avatar">${agent.icon}<div class="scan-ring"></div></div><div class="agent-name">${agent.name}</div><div class="agent-role">${agent.role}</div><div class="agent-status" id="status-${index}">IDLE</div>`;
+                grid.appendChild(node);
+            });
+        }
+        function startSimulation() {
+            const bar = document.getElementById('consensus-bar');
+            let progress = 0;
+            const consensus = 72;
+            agents.forEach((agent, i) => {
+                setTimeout(() => {
+                    const node = document.getElementById(`agent-${i}`);
+                    node.style.opacity = 1;
+                    node.classList.add('thinking');
+                    document.getElementById(`status-${i}`).innerText = "ANALYZING...";
+                    if(i === 0) typeLog("DEBUG", "TURING", `Deserializing input vector. Checking GDPR_Art_9...`);
+                    if(i === 4) typeLog("DEBUG", "GRANDIN", `Verifying system dependencies. Dep_Check: OK.`);
+                    if(i === 2) typeLog("DEBUG", "RIVERA", `Cross-referencing hostile_region_db... MATCH: TRUE.`);
+                }, i * 120);
+            });
+            const fillInterval = setInterval(() => {
+                progress += 1;
+                bar.style.width = `${progress}%`;
+                if (progress >= consensus) {
+                    clearInterval(fillInterval);
+                    resolveVotes();
+                    bar.classList.add('jammed');
+                }
+            }, 35);
+        }
+        function resolveVotes() {
+            agents.forEach((agent, i) => {
+                const node = document.getElementById(`agent-${i}`);
+                const statusEl = document.getElementById(`status-${i}`);
+                node.classList.remove('thinking');
+                let vote = "APPROVE";
+                let color = "var(--success)";
+                if (agent.id === 'turing') {
+                    vote = "FLAG PRIVACY";
+                    color = "var(--danger)";
+                    typeLog("WARN", "TURING", `Inference risk detected. Confidence: 0.99. VETO initiated.`);
+                } else if (agent.id === 'rivera') {
+                    vote = "VETO";
+                    color = "var(--warning)";
+                } else if (agent.id === 'rustin') {
+                    vote = "STRONG YES";
+                    color = "var(--success)";
+                    typeLog("INFO", "RUSTIN", `Equity impact verified positive. Vote: APPROVE.`);
+                }
+                statusEl.innerText = vote;
+                statusEl.style.color = color;
+                node.style.borderColor = color;
+                node.style.background = color === "var(--danger)" ? "rgba(239, 68, 68, 0.1)" : "var(--bg-card)";
+            });
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = `<span>Review Conflicts</span>`;
+                typeLog("WARN", "SYSTEM", `Consensus Engine halted. User intervention required.`);
+            }, 1000);
+        }
+        function typeLog(level, component, msg) {
+            const now = new Date();
+            const ms = now.getMilliseconds().toString().padStart(3, '0');
+            const timeStr = `${now.toTimeString().split(' ')[0]}.${ms}`;
+            const entry = document.createElement('div');
+            entry.className = `log-entry`;
+            terminal.appendChild(entry);
+            const lvlClass = `log-lvl-${level}`;
+            entry.innerHTML = `<span class="log-ts">[${timeStr}]</span><span class="${lvlClass}">${level}</span><span class="log-comp">[${component}]</span><span class="log-msg"></span><span class="cursor"></span>`;
+            const msgSpan = entry.querySelector('.log-msg');
+            const cursor = entry.querySelector('.cursor');
+            let i = 0;
+            const speed = 3;
+            function type() {
+                if (i < msg.length) {
+                    msgSpan.textContent += msg.charAt(i);
+                    i++;
+                    terminal.scrollTop = terminal.scrollHeight;
+                    setTimeout(type, speed + Math.random() * 5);
+                } else {
+                    cursor.remove();
+                }
+            }
+            type();
+        }
+        init();
+    </script>
+</body>
+</html>
